@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mall Parking System</title>
+<style>
+  :root {
+    --ink: #151a22;
+    --ink-2: #5d6673;
+    --ink-3: #98a1ad;
+    --paper: #f5f6f8;
+    --surface: #ffffff;
+    --line: #e7eaef;
+    --go: #0f9d6e;
+    --go-soft: #e4f5ee;
+    --stop: #e5603c;
+    --stop-soft: #fdeee9;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Manrope", -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  button, input { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---- Header ---- */
+  header {
+    max-width: 1180px; margin: 0 auto; padding: 22px 28px 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo {
+    width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 16px;
+  }
+  .brand h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: -0.2px; }
+  .tagline { display: none; }
+  .header-right { text-align: right; font-size: 13px; color: var(--ink-2); }
+  .header-right > div { margin: 0 !important; }
+  .status-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--go); margin-right: 6px; vertical-align: 1px;
+  }
+
+  /* ---- Layout ---- */
+  .grid {
+    max-width: 1180px; margin: 0 auto; padding: 18px 28px 40px;
+    display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 24px; align-items: start;
+  }
+  .grid > * { min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 24px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; padding: 14px; } header { padding: 18px 14px 4px; } }
+
+  .card { background: var(--surface); border-radius: var(--radius); padding: 22px; }
+  .card h2 {
+    font-size: 15px; font-weight: 700; margin: 0 0 16px; letter-spacing: -0.1px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card.flush { padding: 0; overflow: hidden; }
+
+  /* ---- Camera ---- */
+  .viewfinder { position: relative; background: #0d1015; }
+  video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #0d1015; }
+  canvas { display: none; }
+  .viewfinder::after {            /* plate-reader frame */
+    content: ""; position: absolute; left: 14%; right: 14%; top: 34%; bottom: 34%;
+    --c: rgba(255,255,255,.85); --l: 18px; --w: 2px;
+    background:
+      linear-gradient(var(--c),var(--c)) top left / var(--l) var(--w),
+      linear-gradient(var(--c),var(--c)) top left / var(--w) var(--l),
+      linear-gradient(var(--c),var(--c)) top right / var(--l) var(--w),
+      linear-gradient(var(--c),var(--c)) top right / var(--w) var(--l),
+      linear-gradient(var(--c),var(--c)) bottom left / var(--l) var(--w),
+      linear-gradient(var(--c),var(--c)) bottom left / var(--w) var(--l),
+      linear-gradient(var(--c),var(--c)) bottom right / var(--l) var(--w),
+      linear-gradient(var(--c),var(--c)) bottom right / var(--w) var(--l);
+    background-repeat: no-repeat; pointer-events: none;
+  }
+  .live-tag {
+    position: absolute; top: 14px; left: 14px; z-index: 1;
+    font-size: 11px; font-weight: 700; color: #fff; background: rgba(13,16,21,.55);
+    backdrop-filter: blur(6px); padding: 4px 10px; border-radius: 999px;
+  }
+  .live-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--stop); margin-right: 6px; vertical-align: 1px; }
+
+  .controls { padding: 18px; }
+  .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .action-btn {
+    border: none; border-radius: 12px; padding: 15px 10px; cursor: pointer;
+    font-size: 15px; font-weight: 700; color: #fff;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: transform .08s, opacity .15s;
+  }
+  .action-btn:active:not(:disabled) { transform: scale(.98); }
+  .action-btn small { font-weight: 500; font-size: 11.5px; opacity: .8; }
+  .entry-btn { background: var(--go); }
+  .exit-btn { background: var(--ink); }
+  .action-btn:disabled { opacity: .45; cursor: not-allowed; }
+  #globalStatus { font-size: 13px; color: var(--ink-2); margin-top: 14px; min-height: 20px; text-align: center; }
+
+  /* ---- Manual entry (collapsed by default) ---- */
+  details.manual-box { border-top: 1px solid var(--line); padding: 14px 18px 18px; }
+  details.manual-box summary {
+    cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2);
+    list-style: none; display: flex; justify-content: space-between; align-items: center;
+  }
+  details.manual-box summary::-webkit-details-marker { display: none; }
+  details.manual-box summary::after { content: "+"; font-size: 18px; color: var(--ink-3); font-weight: 500; }
+  details.manual-box[open] summary::after { content: "–"; }
+  details.manual-box[open] summary { margin-bottom: 12px; }
+  #manualPlate {
+    width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--paper);
+    font-size: 18px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase;
+    text-align: center; margin-bottom: 10px; color: var(--ink);
+  }
+  #manualPlate::placeholder { color: var(--ink-3); font-weight: 600; letter-spacing: 1.5px; }
+  #manualPlate:focus { outline: none; border-color: var(--ink); background: #fff; }
+  details.manual-box .action-btn { padding: 12px 10px; font-size: 14px; flex-direction: row; justify-content: center; }
+
+  /* ---- Overview ---- */
+  .overview { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .big { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -2px; }
+  .big span.of { font-size: 22px; color: var(--ink-3); font-weight: 600; letter-spacing: 0; }
+  .big-label { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+  .free-box { text-align: right; }
+  .free-box .n { font-size: 28px; font-weight: 800; color: var(--go); letter-spacing: -0.5px; }
+  .progress-bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 20px; }
+  .progress-fill { height: 100%; background: var(--ink); border-radius: 99px; transition: width .4s; }
+
+  /* ---- Slots ---- */
+  .legend { display: flex; gap: 14px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .legend span::before {
+    content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px;
+  }
+  .legend .l-free::before { border: 1.5px solid var(--go); background: var(--go-soft); }
+  .legend .l-occ::before { background: var(--ink); }
+  .zone-label { font-size: 12px; font-weight: 700; color: var(--ink-3); margin: 18px 0 8px; }
+  .zone-label:first-of-type { margin-top: 0; }
+  .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; }
+  .slot {
+    height: 40px; border-radius: 8px; display: grid; place-items: center;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .2px;
+  }
+  .slot.free { background: var(--go-soft); color: var(--go); }
+  .slot.occupied { background: var(--ink); color: #fff; }
+
+  .hint { margin-top: 16px; font-size: 12px; color: var(--ink-3); }
+
+  /* ---- Activity ---- */
+  .activity-item { display: flex; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .activity-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .activity-icon {
+    width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    font-size: 0; /* hide emoji, draw arrow instead */
+  }
+  .activity-icon::before { font-size: 14px; font-weight: 800; }
+  .activity-icon.entry { background: var(--go-soft); color: var(--go); }
+  .activity-icon.entry::before { content: "↓"; }
+  .activity-icon.exit { background: var(--stop-soft); color: var(--stop); }
+  .activity-icon.exit::before { content: "↑"; }
+  .activity-main { flex: 1; display: flex; flex-direction: column-reverse; }
+  .activity-top { color: var(--ink-3); font-size: 11.5px; }
+  .activity-plate { font-weight: 700; font-size: 14px; letter-spacing: .6px; }
+  .activity-slot { color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+  .pill { display: none; }
+
+  /* ---- Modal ---- */
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(21,26,34,.45); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center; z-index: 10; padding: 16px;
+  }
+  .modal-box { background: #fff; padding: 26px; border-radius: 20px; width: 340px; max-width: 100%; }
+  .modal-box h3 { margin: 0 0 14px; font-size: 17px; }
+  #modalPlate { font-size: 22px; font-weight: 800; letter-spacing: 2px; margin: 0 0 6px !important; }
+  .modal-box input {
+    width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: var(--paper); font-size: 15px; margin: 8px 0 4px;
+  }
+  .modal-box input:focus { outline: none; border-color: var(--ink); background: #fff; }
+  .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .modal-actions button { border: none; border-radius: 12px; padding: 13px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-send { background: var(--go); color: #fff; }
+  .btn-print { background: var(--paper); color: var(--ink); }
+  .btn-cancel { background: transparent; color: var(--ink-3); font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ===== Variant 2: dark, slot-map first ===== */
+  :root {
+    color-scheme: dark;
+    --ink: #e8ecf2; --ink-2: #9aa6b6; --ink-3: #5f6b7c;
+    --paper: #0d1117; --surface: #151b25; --line: #222b38;
+    --go: #5fd3b0; --go-soft: rgba(95,211,176,.12);
+    --stop: #ff8a65; --stop-soft: rgba(255,138,101,.14);
+    --amber: #f2b84b; --slate: #273245;
+  }
+  :focus-visible { outline-color: var(--amber); }
+  .brand .logo { background: var(--amber); color: #1a1405; }
+  .entry-btn, .btn-send { background: var(--amber); color: #1a1405; }
+  .exit-btn, .btn-print { background: var(--slate); color: var(--ink); }
+  .progress-fill { background: var(--amber); }
+  .slot { height: 46px; }
+  .slot-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+  .slot.free { border: 1px solid rgba(95,211,176,.35); }
+  .slot.occupied { background: var(--slate); color: var(--ink-2); }
+  .legend .l-occ::before { background: var(--slate); }
+  #manualPlate:focus, .modal-box input:focus { background: var(--paper); border-color: var(--amber); }
+  .modal { background: rgba(0,0,0,.6); }
+  .modal-box { background: var(--surface); }
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); }
+  .grid > .col:first-child { order: 2; }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .grid > .col:first-child { order: 0; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">P</div>
+    <div>
+      <h1>Mall Parking</h1>
+      <div class="tagline"></div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="clock">—</div>
+    <div><span class="status-dot"></span>Online</div>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- Left: camera + actions -->
+  <div class="col">
+    <div class="card flush">
+      <div class="viewfinder">
+        <span class="live-tag">Gate camera</span>
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+      </div>
+
+      <div class="controls">
+        <div class="action-row">
+          <button class="action-btn entry-btn" id="entryBtn" onclick="detectEntry()">
+            Entry <small>Scan plate</small>
+          </button>
+          <button class="action-btn exit-btn" id="exitBtn" onclick="detectExit()">
+            Exit <small>Scan plate</small>
+          </button>
+        </div>
+        <div id="globalStatus">Ready</div>
+      </div>
+
+      <details class="manual-box">
+        <summary>Camera not working? Enter plate manually</summary>
+        <input type="text" id="manualPlate" placeholder="OD02AB1234" maxlength="12" autocomplete="off">
+        <div class="action-row">
+          <button class="action-btn entry-btn" id="manualEntryBtn" onclick="manualEntry()">Manual entry</button>
+          <button class="action-btn exit-btn" id="manualExitBtn" onclick="manualExit()">Manual exit</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Right: overview, slots, activity -->
+  <div class="col">
+    <div class="card">
+      <div class="overview">
+        <div>
+          <div class="big"><span id="occCount">0</span><span class="of"> / <span id="totalCount">0</span></span></div>
+          <div class="big-label">slots occupied &middot; <span id="capacityLabel">0</span> total</div>
+        </div>
+        <div class="free-box">
+          <div class="n" id="freeCount">0</div>
+          <div class="big-label" style="margin-top:2px;">free</div>
+        </div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%;"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        Slots
+        <span class="legend">
+          <span class="l-free">Free</span>
+          <span class="l-occ">Occupied</span>
+        </span>
+      </h2>
+      <div id="slotsContainer">Loading...</div>
+    </div>
+
+    <div class="card">
+      <h2>Recent activity</h2>
+      <div id="activityList"><div class="activity-item">No activity yet.</div></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Unregistered vehicle modal -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3>New vehicle</h3>
+    <p id="modalPlate"></p>
+    <p style="color:var(--ink-2); font-size:13px; margin:0 0 8px;">Suggested slot: <b id="modalSlot"></b></p>
+    <input type="text" id="mobileInput" placeholder="Mobile number">
+    <div class="modal-actions">
+      <button class="btn-send" onclick="confirmWithMobile()">Send WhatsApp</button>
+      <button class="btn-print" onclick="confirmWithPrint()">Print receipt</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "http://localhost:8000";
+const GATE_ID = "gate_1";
+let currentPlate = null;
+let currentSlot = null;
+
+// ---- Clock ----
+function tickClock() {
+  const now = new Date();
+  const opts = { day: "2-digit", month: "short", year: "numeric" };
+  document.getElementById('clock').innerText =
+    now.toLocaleDateString('en-GB', opts) + "  |  " +
+    now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+tickClock();
+setInterval(tickClock, 1000 * 30);
+
+// ---- Camera ----
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    document.getElementById('video').srcObject = stream;
+  } catch (err) {
+    setStatus("Camera error: " + err.message);
+  }
+}
+startCamera();
+
+function captureFrame() {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  return new Promise(resolve => canvas.toBlob(resolve, "image/jpeg"));
+}
+
+function setStatus(msg) {
+  document.getElementById('globalStatus').innerText = msg;
+}
+
+function setButtonsEnabled(enabled) {
+  document.getElementById('entryBtn').disabled = !enabled;
+  document.getElementById('exitBtn').disabled = !enabled;
+  document.getElementById('manualEntryBtn').disabled = !enabled;
+  document.getElementById('manualExitBtn').disabled = !enabled;
+}
+
+// ---- Entry ----
+async function detectEntry() {
+  setButtonsEnabled(false);
+  setStatus("Reading plate…");
+  const blob = await captureFrame();
+  const formData = new FormData();
+  formData.append("gate_id", GATE_ID);
+  formData.append("image", blob, "frame.jpg");
+
+  try {
+    const res = await fetch(`${API}/entry/detect`, { method: "POST", body: formData });
+    const data = await res.json();
+
+    handleEntryResponse(data);
+  } catch (e) {
+    setStatus("Error reaching server: " + e.message);
+  }
+  setButtonsEnabled(true);
+}
+
+function handleEntryResponse(data) {
+  if (data.status === "no_plate_detected") {
+    setStatus("No plate detected. Try again.");
+  } else if (data.status === "invalid_plate") {
+    setStatus("Enter a valid plate number (at least 6 letters/digits).");
+  } else if (data.status === "parked") {
+    setStatus(`${data.plate_number} is already parked at slot ${data.slot_id}.`);
+  } else if (data.status === "full") {
+    setStatus(`Parking full. Plate: ${data.plate_number}`);
+  } else if (data.status === "registered") {
+    setStatus(`${data.plate_number} parked at slot ${data.slot_id}. WhatsApp sent.`);
+    refreshAll();
+  } else if (data.status === "unregistered") {
+    currentPlate = data.plate_number;
+    currentSlot = data.suggested_slot_id;
+    document.getElementById('modalPlate').innerText = currentPlate;
+    document.getElementById('modalSlot').innerText = currentSlot;
+    document.getElementById('modal').style.display = "flex";
+  }
+}
+
+async function confirmWithMobile() {
+  const mobile = document.getElementById('mobileInput').value.trim();
+  if (!mobile) { alert("Enter a mobile number"); return; }
+  const formData = new FormData();
+  formData.append("plate_number", currentPlate);
+  formData.append("mobile_number", mobile);
+  formData.append("slot_id", currentSlot);
+  formData.append("gate_id", GATE_ID);
+
+  const res = await fetch(`${API}/entry/confirm`, { method: "POST", body: formData });
+  const data = await res.json();
+  setStatus(`${currentPlate} parked at slot ${data.slot_id}. WhatsApp sent.`);
+  document.getElementById('manualPlate').value = "";
+  closeModal();
+  refreshAll();
+}
+
+async function confirmWithPrint() {
+  const formData = new FormData();
+  formData.append("plate_number", currentPlate);
+  formData.append("slot_id", currentSlot);
+  formData.append("gate_id", GATE_ID);
+
+  const res = await fetch(`${API}/entry/print`, { method: "POST", body: formData });
+  const data = await res.json();
+  setStatus(`${currentPlate} parked at slot ${data.slot_id}. Receipt printed.`);
+  document.getElementById('manualPlate').value = "";
+  closeModal();
+  refreshAll();
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = "none";
+  document.getElementById('mobileInput').value = "";
+}
+
+// ---- Exit ----
+async function detectExit() {
+  setButtonsEnabled(false);
+  setStatus("Reading plate…");
+  const blob = await captureFrame();
+  const formData = new FormData();
+  formData.append("gate_id", GATE_ID);
+  formData.append("image", blob, "frame.jpg");
+
+  try {
+    const res = await fetch(`${API}/exit/detect`, { method: "POST", body: formData });
+    const data = await res.json();
+
+    handleExitResponse(data);
+  } catch (e) {
+    setStatus("Error reaching server: " + e.message);
+  }
+  setButtonsEnabled(true);
+}
+
+function handleExitResponse(data) {
+  if (data.status === "exited") {
+    setStatus(`${data.plate_number} exited. Slot ${data.slot_id} is now free.`);
+    refreshAll();
+  } else if (data.status === "no_active_session") {
+    setStatus(`No active session found for ${data.plate_number}.`);
+  } else if (data.status === "invalid_plate") {
+    setStatus("Enter a valid plate number (at least 6 letters/digits).");
+  } else {
+    setStatus("No plate detected. Try again.");
+  }
+}
+
+// ---- Manual entry / exit (no camera needed) ----
+function getManualPlate() {
+  const plate = document.getElementById('manualPlate').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (plate.length < 6) {
+    setStatus("Enter a valid plate number (at least 6 letters/digits).");
+    return null;
+  }
+  return plate;
+}
+
+async function manualRequest(path, plate, onData) {
+  setButtonsEnabled(false);
+  setStatus(`Processing ${plate}...`);
+  const formData = new FormData();
+  formData.append("gate_id", GATE_ID);
+  formData.append("plate_number", plate);
+  try {
+    const res = await fetch(`${API}${path}`, { method: "POST", body: formData });
+    onData(await res.json());
+  } catch (e) {
+    setStatus("Error reaching server: " + e.message);
+  }
+  setButtonsEnabled(true);
+}
+
+async function manualEntry() {
+  const plate = getManualPlate();
+  if (!plate) return;
+  await manualRequest("/entry/manual", plate, data => {
+    handleEntryResponse(data);
+    if (data.status === "registered") document.getElementById('manualPlate').value = "";
+  });
+}
+
+async function manualExit() {
+  const plate = getManualPlate();
+  if (!plate) return;
+  await manualRequest("/exit/manual", plate, data => {
+    handleExitResponse(data);
+    if (data.status === "exited") document.getElementById('manualPlate').value = "";
+  });
+}
+
+document.getElementById('manualPlate').addEventListener('keydown', e => {
+  if (e.key === 'Enter') manualEntry();
+});
+
+// ---- Overview ----
+async function loadOverview() {
+  const res = await fetch(`${API}/overview`);
+  const d = await res.json();
+  document.getElementById('occCount').innerText = d.occupied;
+  document.getElementById('totalCount').innerText = d.total_slots;
+  document.getElementById('freeCount').innerText = d.free;
+  document.getElementById('capacityLabel').innerText = d.total_slots;
+  const pct = d.total_slots ? Math.round((d.occupied / d.total_slots) * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + "%";
+}
+
+// ---- Activity ----
+function timeAgoLabel(isoString) {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+async function loadActivity() {
+  const res = await fetch(`${API}/activity`);
+  const events = await res.json();
+  const container = document.getElementById('activityList');
+  if (!events.length) {
+    container.innerHTML = '<div class="activity-item">No activity yet.</div>';
+    return;
+  }
+  container.innerHTML = events.map(ev => {
+    const isEntry = ev.type === "entry";
+    return `
+      <div class="activity-item">
+        <div class="activity-icon ${isEntry ? 'entry' : 'exit'}">${isEntry ? '🚗' : '⏎'}</div>
+        <div class="activity-main">
+          <div class="activity-top">
+            <span>${timeAgoLabel(ev.time)}</span>
+          </div>
+          <div class="activity-plate">${ev.plate_number}</div>
+          <div class="activity-slot">Slot ${ev.slot_id}</div>
+        </div>
+        <span class="pill ${isEntry ? 'parked' : 'freed'}">${isEntry ? 'Parked' : 'Slot Freed'}</span>
+      </div>`;
+  }).join("");
+}
+
+// ---- Slots grid ----
+async function loadSlots() {
+  const res = await fetch(`${API}/slots`);
+  const slots = await res.json();
+  const zones = {};
+  slots.forEach(s => {
+    const zone = s.slot_id.replace(/[0-9]/g, '');
+    if (!zones[zone]) zones[zone] = [];
+    zones[zone].push(s);
+  });
+
+  const container = document.getElementById('slotsContainer');
+  container.innerHTML = Object.keys(zones).sort().map(zone => `
+    <div class="zone-label">Zone ${zone}</div>
+    <div class="slot-grid">
+      ${zones[zone].map(s => `<div class="slot ${s.status}">${s.slot_id}</div>`).join("")}
+    </div>
+  `).join("");
+}
+
+async function refreshAll() {
+  loadOverview();
+  loadActivity();
+  loadSlots();
+}
+
+refreshAll();
+setInterval(refreshAll, 15000); // auto-refresh every 15s
+</script>
+
+</body>
+</html>
